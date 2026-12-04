@@ -10,7 +10,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--night:#2a2c3e}}
 :root[data-theme="dark"]{--night:#2a2c3e}
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;overflow:hidden;background:var(--night);color:var(--fog);font-family:var(--mono)}
+html,body{height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;background:var(--night);color:var(--fog);font-family:var(--mono)}
 #cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
 #scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(52,54,75,.14) 0 1px,transparent 1px 3px)}
 #bars{position:fixed;inset:0;pointer-events:none;overflow:hidden}
@@ -29,6 +29,12 @@ html,body{height:100%;overflow:hidden;background:var(--night);color:var(--fog);f
 #chat{position:fixed;left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,90vw);display:none;font:24px var(--mono);padding:6px 10px;background:#14062e;color:#00F0FF;border:2px solid #00F0FF;z-index:4;outline:none}
 #end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--px);font-size:clamp(10px,2.2vw,18px);line-height:2;opacity:0;transition:opacity 4s;pointer-events:none;color:var(--fog);text-shadow:0 0 8px var(--night)}
 #end.on{opacity:1}
+/* 手机触屏控制样式：摇杆和按钮，只在触屏设备显示 */
+#tc{display:none;position:fixed;inset:0;pointer-events:none;z-index:2;touch-action:none}
+#joy{position:absolute;left:calc(18px + env(safe-area-inset-left,0px));bottom:calc(120px + env(safe-area-inset-bottom,0px));width:130px;height:130px;border-radius:50%;background:rgba(52,54,75,.45);border:3px solid var(--fog);pointer-events:auto;touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:var(--pink);border:3px solid var(--night)}
+.tb{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(52,54,75,.6);border:3px solid var(--fog);color:var(--fog);font:11px var(--px);display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.tb:active{background:var(--pink);color:var(--night)}
 /* 开场界面样式 */
 #intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;background:linear-gradient(180deg,#3a1a8a,#c84fb4 60%,#ffa07a);color:var(--fog)}
 #intro h1{font-family:var(--px);font-weight:400;font-size:clamp(26px,7vw,64px);letter-spacing:4px;text-shadow:3px 3px 0 #00F0FF,-3px -3px 0 #FF2BD6}
@@ -49,15 +55,22 @@ html,body{height:100%;overflow:hidden;background:var(--night);color:var(--fog);f
 <div class="hud" id="bl"></div>
 <div class="hud" id="br"></div>
 <div class="hud" id="bc"></div>
+<!-- 手机触屏控制：左下摇杆，右侧 跳跃 JUMP / 加速 RUN / 互动 USE / 打字 CHAT / 暂停 II -->
+<div id="tc"><div id="joy"><i></i></div>
+<div class="tb" id="bJ" style="right:20px;bottom:calc(150px + env(safe-area-inset-bottom,0px))">JUMP</div>
+<div class="tb" id="bR" style="right:92px;bottom:calc(118px + env(safe-area-inset-bottom,0px))">RUN</div>
+<div class="tb" id="bE" style="right:20px;bottom:calc(222px + env(safe-area-inset-bottom,0px))">USE</div>
+<div class="tb" id="bT" style="right:92px;bottom:calc(190px + env(safe-area-inset-bottom,0px))">CHAT</div>
+<div class="tb" id="bP" style="right:20px;top:calc(96px + env(safe-area-inset-top,0px));width:48px;height:48px">II</div></div>
 <!-- 角色气泡 / 互动提示 / 打字框 -->
-<div id="say"></div><div id="pr"></div><input id="chat" maxlength="60" autocomplete="off" placeholder="输入想说的话，Enter 发送，Esc 取消">
+<div id="say"></div><div id="pr"></div><input id="chat" enterkeyhint="send" maxlength="60" autocomplete="off" placeholder="输入想说的话，Enter 发送，Esc 取消">
 <div id="end">SIMULATION CONTINUES<br>PLAYER NOT REQUIRED</div>
 <!-- 开场界面：标题和 START 按钮 -->
 <div id="intro">
   <h1>OUT OF LOOP</h1>
   <p>一个脱离控制的虚拟世界<br>A game about the illusion of control</p>
   <button id="go">START</button>
-  <small>WASD 按镜头方向移动，Shift 加速，空格跳跃，E 互动，T 打字说话，鼠标拖动转视角，滚轮缩放，双击复位，ESC 暂停。建议开启声音。</small>
+  <small>电脑：WASD 按镜头方向移动，Shift 加速，空格跳跃，E 互动，T 打字说话，鼠标拖动转视角，滚轮缩放，双击复位，ESC 暂停。<br>手机：左下摇杆移动，右侧按钮跳跃 / 加速 / 互动 / 打字，单指拖动屏幕转视角，双指缩放。建议开启声音。</small>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -81,6 +94,7 @@ html,body{height:100%;overflow:hidden;background:var(--night);color:var(--fog);f
  镜头距离     搜 "var cd="                : 9 是默认距离，pitch 是俯仰角
  界面文字     搜 "15 界面文字"            : 四角和底部的文字
  开场文字     搜 'id="intro"'             : HTML 部分
+ 手机触屏     搜 "7c"                    : 摇杆/按钮的逻辑；样式搜 "#joy"，按钮在 id="tc" 里
 ============================================================ */
 var $=function(i){return document.getElementById(i)},R=Math.random,PI=Math.PI;
 /* ===== 1 渲染器 / 场景 / 天空 / 雾 / 灯光 / 窗口缩放 ===== */
@@ -195,6 +209,32 @@ addEventListener('mouseup',function(){drag=0});
 addEventListener('mousemove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.006;pitch=Math.min(1.3,Math.max(.03,pitch+(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY});
 addEventListener('wheel',function(e){e.preventDefault();zoom=Math.min(3,Math.max(.45,zoom*(e.deltaY>0?1.1:.9)))},{passive:false});
 addEventListener('dblclick',function(){yaw=0;pitch=.33;zoom=1});
+/* ===== 7c 手机触屏：左下摇杆移动，右侧按钮，单指拖动转视角，双指缩放 ===== */
+var TOUCH=('ontouchstart' in window)||navigator.maxTouchPoints>0,joy={on:false,x:0,y:0};
+if(TOUCH){
+  $('tc').style.display='block';
+  var jb=$('joy'),kn=jb.firstChild;
+  var jmove=function(e){e.preventDefault();var t=e.targetTouches[0];if(!t)return;var r=jb.getBoundingClientRect(),dx=t.clientX-(r.left+r.width/2),dy=t.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),m=55;
+    if(l>m){dx*=m/l;dy*=m/l}kn.style.transform='translate('+dx+'px,'+dy+'px)';
+    var jx=dx/m,jy=dy/m;joy.on=Math.hypot(jx,jy)>.3;joy.x=joy.on?jx:0;joy.y=joy.on?jy:0};
+  var jend=function(e){e.preventDefault();joy.on=false;joy.x=joy.y=0;kn.style.transform=''};
+  jb.addEventListener('touchstart',jmove,{passive:false});jb.addEventListener('touchmove',jmove,{passive:false});
+  jb.addEventListener('touchend',jend,{passive:false});jb.addEventListener('touchcancel',jend,{passive:false});
+  var hold=function(id,on,off){var b=$(id);b.addEventListener('touchstart',function(e){e.preventDefault();on()},{passive:false});
+    ['touchend','touchcancel'].forEach(function(n){b.addEventListener(n,function(e){e.preventDefault();if(off)off()},{passive:false})})};
+  hold('bJ',function(){keys[' ']=1},function(){keys[' ']=0});
+  hold('bR',function(){keys.shift=1},function(){keys.shift=0});
+  hold('bE',function(){if(started&&NR.d<7&&NR.t!==2)act(NR.t)});
+  hold('bT',function(){if(started&&!chatOn)openChat()});
+  hold('bP',function(){if(started)paused=!paused});
+  var tx0=0,ty0=0,pd0=0;
+  var pdist=function(e){var a=e.targetTouches;return Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY)};
+  cv.addEventListener('touchstart',function(e){e.preventDefault();var a=e.targetTouches;if(a.length>=2)pd0=pdist(e);else{tx0=a[0].clientX;ty0=a[0].clientY}},{passive:false});
+  cv.addEventListener('touchmove',function(e){e.preventDefault();if(!started)return;var a=e.targetTouches;
+    if(a.length>=2){var d=pdist(e);if(pd0)zoom=Math.min(3,Math.max(.45,zoom*pd0/d));pd0=d}
+    else{yaw-=(a[0].clientX-tx0)*.006;pitch=Math.min(1.3,Math.max(.03,pitch+(a[0].clientY-ty0)*.005));tx0=a[0].clientX;ty0=a[0].clientY}},{passive:false});
+  cv.addEventListener('touchend',function(e){var a=e.targetTouches;if(a.length===1){tx0=a[0].clientX;ty0=a[0].clientY}pd0=0},{passive:false});
+}
 
 /* ===== 8 声音：风声、低频嗡鸣、脚步、提示音 ===== */
 /* audio */
@@ -261,6 +301,7 @@ function frame(now){
 /* ===== 12b 读取键盘输入 ===== */
   var fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
   var tr=(keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0);
+  if(joy.on){fw=-joy.y;tr=-joy.x}
   var inp=fw||tr;if(inp)idle=0;else idle+=dt;var ox0=P.x,oz0=P.z;
   var auto=false,mode='MANUAL';
 
@@ -379,7 +420,7 @@ function frame(now){
   $('br').textContent='MODE: '+(mode==='UNKNOWN'&&R()<.1?'???':mode)+'\nINPUT: '+inpTxt+(agent?'\nAGENT: '+ai.toUpperCase():'');
   var names=['','CONTROL','ANOMALY','AUTONOMY','OUT OF LOOP'];
   $('tr').innerHTML='SYSTEM ONLINE'+(ph>1?' // PHASE 0'+ph:'')+(errT>0?'\n<span class="err">'+errMsg+'</span>':'');
-  $('bc').textContent=!agent?'WASD MOVE  SHIFT RUN  SPACE JUMP  E USE  T CHAT  DRAG/WHEEL CAM':
+  $('bc').textContent=!agent?(TOUCH?'JOYSTICK MOVE  DRAG: CAMERA  PINCH: ZOOM':'WASD MOVE  SHIFT RUN  SPACE JUMP  E USE  T CHAT  DRAG/WHEEL CAM'):
     (ctrl>.3?'SYNC RISING // KEEP HOLDING YOUR DIRECTION':'HOLD A DIRECTION TO TAKE CONTROL BACK  COLLECT SHARDS  USE TERMINALS');
   $('end').className=agent&&ph===4&&el>150&&ctrl<.3?'on':'';
   if(paused)$('bc').textContent='PAUSED';
@@ -395,4 +436,5 @@ requestAnimationFrame(frame);
 })();
 </script>
 </body>
+</html>
 </html>
