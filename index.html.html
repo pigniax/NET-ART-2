@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>OUT OF LOOP.EXE</title>
+<link href="https://fonts.googleapis.com/css2?family=VT323&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{--sky:#B8D7E8;--lav:#D8B9E8;--pink:#F3B9C9;--mint:#B8D9C1;--cream:#F0DDAA;--gray:#A3A6C8;--night:#34364B;--fog:#E9E7E1;--neon:#39ff14;--red:#ff2a3a;--mono:'VT323','Courier New',monospace;--px:'Press Start 2P','Courier New',monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--night:#2a2c3e}}
+:root[data-theme="dark"]{--night:#2a2c3e}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--fog);font-family:var(--mono)}
+#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(52,54,75,.14) 0 1px,transparent 1px 3px)}
+#bars{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#bars i{position:absolute;left:0;right:0;mix-blend-mode:difference}
+/* HUD 四角文字样式 */
+.hud{position:fixed;font-size:22px;line-height:1.1;padding:4px 10px;background:rgba(52,54,75,.72);color:var(--fog);letter-spacing:1px;white-space:pre}
+#tl{top:calc(10px + env(safe-area-inset-top,0px));left:10px;font-family:var(--px);font-size:11px;padding:8px 10px}
+#tr{top:calc(10px + env(safe-area-inset-top,0px));right:10px;text-align:right}
+#bl{bottom:calc(46px + env(safe-area-inset-bottom,0px));left:10px}
+#br{bottom:calc(46px + env(safe-area-inset-bottom,0px));right:10px;text-align:right}
+#bc{bottom:calc(10px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font-size:18px;color:var(--gray);max-width:96vw;overflow:hidden}
+.err{color:var(--neon)}.bad{color:var(--red)}
+/* 角色说话气泡 / 互动提示 / 打字框 样式 */
+#say{position:fixed;transform:translate(-50%,-100%);display:none;max-width:260px;padding:6px 10px;background:var(--fog);color:#14062e;font-size:22px;line-height:1.1;border:2px solid #00F0FF;box-shadow:3px 3px 0 #FF2BD6;pointer-events:none;z-index:3}
+#pr{position:fixed;left:50%;bottom:30%;transform:translateX(-50%);display:none;font-family:var(--px);font-size:12px;padding:8px 12px;background:#14062e;color:#B6FF3B;border:2px solid #B6FF3B;z-index:3;pointer-events:none}
+#chat{position:fixed;left:50%;bottom:calc(60px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(560px,90vw);display:none;font:24px var(--mono);padding:6px 10px;background:#14062e;color:#00F0FF;border:2px solid #00F0FF;z-index:4;outline:none}
+#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--px);font-size:clamp(10px,2.2vw,18px);line-height:2;opacity:0;transition:opacity 4s;pointer-events:none;color:var(--fog);text-shadow:0 0 8px var(--night)}
+#end.on{opacity:1}
+/* 开场界面样式 */
+#intro{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;background:linear-gradient(180deg,#3a1a8a,#c84fb4 60%,#ffa07a);color:var(--fog)}
+#intro h1{font-family:var(--px);font-weight:400;font-size:clamp(26px,7vw,64px);letter-spacing:4px;text-shadow:3px 3px 0 #00F0FF,-3px -3px 0 #FF2BD6}
+#intro p{font-size:clamp(20px,3vw,28px);max-width:34em}
+#intro small{font-size:18px;opacity:.75}
+#go{font-family:var(--px);font-size:14px;padding:14px 22px;background:var(--night);color:var(--fog);border:3px solid var(--fog);outline:3px solid var(--night);cursor:pointer}
+#go:hover,#go:focus-visible{background:var(--pink);color:var(--night)}
+#intro.off{display:none}
+@media (prefers-reduced-motion:reduce){#end{transition:none}}
+</style>
+</head>
+<body>
+<!-- 游戏画面 + 扫描线 + glitch 色条 -->
+<canvas id="cv"></canvas><div id="scan"></div><div id="bars"></div>
+<!-- 四角和底部 HUD：左上标题 右上系统状态 左下坐标 右下模式 底部操作提示 -->
+<div class="hud" id="tl">OUT OF LOOP.EXE</div>
+<div class="hud" id="tr">SYSTEM ONLINE</div>
+<div class="hud" id="bl"></div>
+<div class="hud" id="br"></div>
+<div class="hud" id="bc"></div>
+<!-- 角色气泡 / 互动提示 / 打字框 -->
+<div id="say"></div><div id="pr"></div><input id="chat" maxlength="60" autocomplete="off" placeholder="输入想说的话，Enter 发送，Esc 取消">
+<div id="end">SIMULATION CONTINUES<br>PLAYER NOT REQUIRED</div>
+<!-- 开场界面：标题和 START 按钮 -->
+<div id="intro">
+  <h1>OUT OF LOOP</h1>
+  <p>一个脱离控制的虚拟世界<br>A game about the illusion of control</p>
+  <button id="go">START</button>
+  <small>WASD 按镜头方向移动，Shift 加速，空格跳跃，E 互动，T 打字说话，鼠标拖动转视角，滚轮缩放，双击复位，ESC 暂停。建议开启声音。</small>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+/* ============ 修改速查表 (用 Ctrl+F 搜索引号里的关键词) ============
+ 像素粗细     搜 "function size"          : innerWidth/2 里的 2，数字越大越像素
+ 阶段时间     搜 "var ph="                : 25 / 65 / 115 秒切换阶段
+ 走路/加速    搜 "var s2=keys.shift"      : 9 是跑速，5 是走速
+ 跳跃/重力    搜 "P.vy=11" 和 "P.vy-=28"  : 11 起跳力，28 重力，弹跳台是 24
+ 空间扭曲强度 搜 "var dT="                : 每个阶段的扭曲程度
+ Glitch 频率  搜 "var gl="                : 每个阶段的故障频率
+ 接管/夺回    搜 "var idleLim" 和 "ctrl+dt*[" : 停手几秒后角色接管 / 按住方向回夺的速度；碎片 +.06，终端 +.2
+ 城市范围     搜 "N=5"                    : 越大城市越远，但越卡
+ 街区大小     搜 "S=14"                   : 一个街区的边长
+ 建筑尺寸     搜 "w=pz?8"                 : 宽 5+c*3.5，高 6+a*34
+ 建筑颜色     搜 "var pal="               : 建筑色板；TC 是广场物件颜色
+ 天空/雾      搜 "sg.addColorStop" 和 "THREE.Fog"
+ 角色台词     搜 "L3=" "L4=" "DEF=" "OWN=": 自主台词/反抗台词/被替换的台词
+ 终端文字     搜 "var TM="                : 终端提示语
+ 互动点类型   搜 "function act"           : 0 终端 1 灯塔 2 弹跳台 3 传送门
+ 镜头距离     搜 "var cd="                : 9 是默认距离，pitch 是俯仰角
+ 界面文字     搜 "15 界面文字"            : 四角和底部的文字
+ 开场文字     搜 'id="intro"'             : HTML 部分
+============================================================ */
+var $=function(i){return document.getElementById(i)},R=Math.random,PI=Math.PI;
+/* ===== 1 渲染器 / 场景 / 天空 / 雾 / 灯光 / 窗口缩放 ===== */
+var cv=$('cv'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:false});
+var scene=new THREE.Scene();scene.fog=new THREE.Fog(0xd65fb0,14,88);
+var sk=document.createElement('canvas');sk.width=128;sk.height=72;var s2=sk.getContext('2d');
+var sg=s2.createLinearGradient(0,0,0,72);sg.addColorStop(0,'#3a1a8a');sg.addColorStop(.5,'#c84fb4');sg.addColorStop(1,'#ffa07a');
+s2.fillStyle=sg;s2.fillRect(0,0,128,72);s2.fillStyle='#FFB347';s2.beginPath();s2.arc(64,38,20,0,PI*2);s2.fill();
+s2.fillStyle='#d65fb0';for(var sy=40;sy<58;sy+=4)s2.fillRect(42,sy,44,1+((sy-40)/6|0));
+var skyT=new THREE.CanvasTexture(sk);skyT.magFilter=skyT.minFilter=THREE.NearestFilter;scene.background=skyT;
+var cam=new THREE.PerspectiveCamera(70,1,.1,200);
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+var sun=new THREE.DirectionalLight(0xfff0f5,.55);sun.position.set(.5,1,.3);scene.add(sun);
+function size(){ren.setSize(Math.ceil(innerWidth/2),Math.ceil(innerHeight/2),false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+
+/* ===== 2 地面：棋盘格，跟着玩家移动 ===== */
+/* ground: checker texture, snapped to follow player */
+var gc=document.createElement('canvas');gc.width=gc.height=2;var g2=gc.getContext('2d');
+g2.fillStyle='#2a1450';g2.fillRect(0,0,2,2);g2.fillStyle='#f2dcff';g2.fillRect(0,0,1,1);g2.fillRect(1,1,1,1);
+var gt=new THREE.CanvasTexture(gc);gt.magFilter=gt.minFilter=THREE.NearestFilter;gt.wrapS=gt.wrapT=THREE.RepeatWrapping;gt.repeat.set(40,40);
+var ground=new THREE.Mesh(new THREE.PlaneGeometry(320,320),new THREE.MeshBasicMaterial({map:gt}));
+ground.rotation.x=-PI/2;scene.add(ground);
+
+/* ===== 3 建筑窗户贴图 ===== */
+/* window texture */
+var wc=document.createElement('canvas');wc.width=8;wc.height=16;var w2=wc.getContext('2d');
+w2.fillStyle='#444';w2.fillRect(0,0,8,16);
+for(var y=1;y<16;y+=3)for(var x=1;x<8;x+=3){w2.fillStyle=R()<.7?'#fff':'#666';w2.fillRect(x,y,2,2)}
+var wt=new THREE.CanvasTexture(wc);wt.magFilter=wt.minFilter=THREE.NearestFilter;
+
+/* ===== 4 城市：色板 / 道路 / 道具素材 / 建筑池 ===== */
+/* building pool: infinite grid by hashing cell coords */
+var pal=[0x4f7cff,0xa24fff,0x2fd0ff,0xff4fd8,0x7a6bff,0x3fe0c8],TC=[0x00F0FF,0xFF2BD6,0xB6FF3B,0x9B5CFF],S=14,N=5,pool=[];
+/* ===== 4a 道路贴图：路面色、虚线、路缘 ===== */
+/* roads: 14px tile, 4-unit road centred on each cell edge, dashed centre line, lavender kerb round each block */
+var rc=document.createElement('canvas');rc.width=rc.height=14;var r2=rc.getContext('2d');
+function px(c,x,y){r2.fillStyle=c;r2.fillRect(x,y,1,1)}
+for(var ii=0;ii<14;ii++)for(var jj=0;jj<14;jj++){
+  var rx=ii<2||ii>11,rz0=jj<2||jj>11;
+  if(rx||rz0)px('#1d1240',ii,jj);
+  else if(ii===2||ii===11||jj===2||jj===11)px('#FF2BD6',ii,jj);
+  if(rx&&!rz0&&(ii===0||ii===13)&&jj%4<2)px('#00F0FF',ii,jj);
+  if(rz0&&!rx&&(jj===0||jj===13)&&ii%4<2)px('#00F0FF',ii,jj);
+}
+var rt=new THREE.CanvasTexture(rc);rt.magFilter=rt.minFilter=THREE.NearestFilter;rt.wrapS=rt.wrapT=THREE.RepeatWrapping;rt.repeat.set(22,22);
+var road=new THREE.Mesh(new THREE.PlaneGeometry(308,308),new THREE.MeshBasicMaterial({map:rt,transparent:true,alphaTest:.5}));
+road.rotation.x=-PI/2;road.position.y=.08;scene.add(road);
+/* ===== 4b 道具素材：路灯、数据碎片、棕榈树、广告牌文字、Win95 窗口、传送门环 ===== */
+var bx=new THREE.BoxGeometry(1,1,1),lampM=new THREE.MeshBasicMaterial({color:0xFFE14D}),shG=new THREE.OctahedronGeometry(.9),shM=new THREE.MeshBasicMaterial({color:0xB6FF3B});
+var cG=new THREE.CylinderGeometry(.5,.5,1,10),pgG=new THREE.TorusGeometry(2.2,.25,6,16),ptM=new THREE.MeshBasicMaterial({color:0xB6FF3B});
+var wc2=document.createElement('canvas');wc2.width=96;wc2.height=64;var w3=wc2.getContext('2d');w3.fillStyle='#c0c0d8';w3.fillRect(0,0,96,64);w3.fillStyle='#1a1a8a';w3.fillRect(2,2,92,9);w3.fillStyle='#fff';w3.font='bold 8px monospace';w3.fillText('Welcome to Cyberia',5,9);w3.fillStyle='#3aa0ff';w3.fillRect(4,14,88,34);w3.fillStyle='#fff';w3.fillRect(10,38,76,3);w3.fillStyle='#c0c0d8';[6,34,62].forEach(function(x){w3.fillRect(x,51,28,10)});w3.fillStyle='#000';w3.font='7px monospace';w3.fillText('Explore',8,59);w3.fillText('Search',37,59);w3.fillText('Connect',63,59);
+var wnM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(wc2),side:2});wnM.map.magFilter=wnM.map.minFilter=THREE.NearestFilter;
+var edG=new THREE.EdgesGeometry(bx),dcG=new THREE.SphereGeometry(1,10,8),dcM=new THREE.MeshPhongMaterial({color:0xdfe6ff,shininess:120}),tkG=new THREE.CylinderGeometry(.12,.2,4.5,5),lfG=new THREE.SphereGeometry(1,6,4),tkM=new THREE.MeshLambertMaterial({color:0xc98a9a}),lfM=new THREE.MeshLambertMaterial({color:0x19e6a8,emissive:0x0a5a44}),bbs=[];
+['未来はここにある','WELCOME TO CYPHERION','夢のショッピング','PALM MALL','あなたの夢を売る','VIRTUAL VACATION'].forEach(function(s,k){var c=document.createElement('canvas');c.width=128;c.height=64;var x=c.getContext('2d'),g=x.createLinearGradient(0,0,128,64);g.addColorStop(0,k%2?'#ff2bd6':'#00c8ff');g.addColorStop(1,'#6a1fff');x.fillStyle=g;x.fillRect(0,0,128,64);x.strokeStyle='#fff';x.lineWidth=3;x.strokeRect(2,2,124,60);x.fillStyle='#fff';x.font='bold 22px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(s,64,34,112);bbs.push(new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}))});
+/* ===== 4c 创建建筑池：每格 = 建筑+线框+楼顶+路灯+碎片+棕榈+广告牌+广场物件 ===== */
+for(var i=-N;i<=N;i++)for(var j=-N;j<=N;j++){
+  var tx=wt.clone();tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.needsUpdate=true;
+  var m=new THREE.Mesh(bx,new THREE.MeshLambertMaterial({map:tx,emissiveMap:tx,emissive:0xffffff}));
+  var rf=new THREE.Mesh(bx,new THREE.MeshBasicMaterial({color:0xE9E7E1}));
+  var lp=new THREE.Mesh(bx,lampM),sh=new THREE.Mesh(shG,shM);
+  var ed=new THREE.LineSegments(edG,new THREE.LineBasicMaterial({color:0x00F0FF}));m.add(ed);
+  var pm=new THREE.Group(),tk=new THREE.Mesh(tkG,tkM),lf=new THREE.Mesh(lfG,lfM);tk.position.y=2.25;lf.scale.set(1.9,.35,1.9);lf.position.y=4.6;pm.add(tk,lf);
+  var bb=new THREE.Mesh(new THREE.PlaneGeometry(1,.5),bbs[pool.length%6]),dc=new THREE.Mesh(dcG,dcM.clone()),wn=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.4),wnM),pt=new THREE.Mesh(pgG,ptM);
+  scene.add(m,rf,lp,sh,pm,bb,dc,wn,pt);pool.push({m:m,rf:rf,lp:lp,sh:sh,pm:pm,bb:bb,dc:dc,wn:wn,pt:pt,ed:ed,i:i,j:j});
+}
+/* ===== 5 哈希函数：用格子坐标生成固定的随机数，保证同一位置永远是同一栋楼 ===== */
+function hs(a,b,k){var v=Math.sin(a*127.1+b*311.7+k*74.7)*43758.5453;return v-Math.floor(v)}
+
+/* ===== 6 角色模型 ===== */
+/* character */
+var hero=new THREE.Group();
+function box(w,h,d,c,x,y,z,p){var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));b.position.set(x,y,z);(p||hero).add(b);return b}
+var VIO=0x6a1fff,SK=0xF4C6CC;
+function mat(c){return new THREE.MeshBasicMaterial({color:c})}
+function ht(a,b){var c=document.createElement('canvas');c.width=2;c.height=1;var x=c.getContext('2d');x.fillStyle=a;x.fillRect(0,0,1,1);x.fillStyle=b;x.fillRect(1,0,1,1);var t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return new THREE.MeshBasicMaterial({map:t})}
+var OL=new THREE.MeshBasicMaterial({color:0x2a1050,side:THREE.BackSide});
+function cy(a,b,h,c,x,y,z,p){var m=new THREE.Mesh(new THREE.CylinderGeometry(a,b,h,8),new THREE.MeshLambertMaterial({color:c}));var o=new THREE.Mesh(m.geometry,OL);o.scale.setScalar(1.14);m.add(o);m.position.set(x,y,z);(p||hero).add(m);return m}
+function sp(rx,ry,rz,c,x,y,z,p){var m=new THREE.Mesh(new THREE.SphereGeometry(1,9,7),new THREE.MeshLambertMaterial({color:c}));var o=new THREE.Mesh(m.geometry,OL);o.scale.setScalar(1.12);m.add(o);m.scale.set(rx,ry,rz);m.position.set(x,y,z);(p||hero).add(m);return m}
+/* ===== 6a 躯干 ===== */
+cy(.5,.55,1.3,VIO,0,2.45,0);cy(.55,.6,.5,VIO,0,1.8,0);cy(.16,.18,.3,SK,0,3.2,0);
+/* ===== 6b 头：左右两半头发 + 正面脸贴图 ===== */
+var head=new THREE.Group();head.position.set(0,3.8,0);hero.add(head);
+var hg=function(ps,c){var m=new THREE.Mesh(new THREE.SphereGeometry(.68,10,8,ps,PI),new THREE.MeshBasicMaterial({color:c,side:2}));m.rotation.y=PI/2;m.scale.set(1,.95,1);head.add(m)};hg(0,0x9ff5e4);hg(PI,VIO);
+/* ===== 6c 手臂和腿：枢轴点在肩和胯，行走动画转动它们 ===== */
+var armL=new THREE.Group(),armR=new THREE.Group(),legL=new THREE.Group(),legR=new THREE.Group();
+armL.position.set(.7,2.95,0);armR.position.set(-.7,2.95,0);legL.position.set(.3,1.95,0);legR.position.set(-.3,1.95,0);
+cy(.17,.14,1.5,SK,0,-.8,0,armL);cy(.17,.14,1.5,SK,0,-.8,0,armR);sp(.26,.3,.2,SK,0,-1.7,0,armL);sp(.26,.3,.2,SK,0,-1.7,0,armR);
+cy(.3,.24,1.6,SK,0,-.8,0,legL);cy(.3,.24,1.6,SK,0,-.8,0,legR);sp(.36,.3,.6,0xE8B0D8,0,-1.7,.2,legL);sp(.36,.3,.6,0xE8B0D8,0,-1.7,.2,legR);
+hero.add(armL,armR,legL,legR);scene.add(hero);
+
+/* ===== 7 游戏状态变量 ===== */
+/* state */
+var P={x:0,y:0,vy:0,z:0,h:0},NR={d:99,t:0,x:0,z:0},ai='wander',aiT=0,gx=0,gz=0,got={},shards=0,sayT=0,actCD=0,hue=0,chatOn=0,tI=0,ctrl=0,held=0,slotT=0,slot=false,won=0,agent=false,el=0,started=false,paused=false,idle=0,walk=0,stepT=0,dist=0;
+var keys={},tgt=0,tgtT=0,rebel=0,twT=8,twL=0,twD=0,ignT=6,ignL=0,dTrue=0,ghost=0;
+var tmp=new THREE.Vector3();
+/* ===== 7a 键盘：T 打字，E 互动，ESC 暂停 ===== */
+addEventListener('keydown',function(e){var k=e.key.toLowerCase();
+  if(chatOn){if(k==='enter'&&!e.isComposing)sendChat();else if(k==='escape')closeChat();return}
+  if(!started)return;
+  if(k==='escape'){paused=!paused;return}
+  if(k==='t'){e.preventDefault();openChat();return}
+  if(k==='e'&&NR.d<7&&NR.t!==2)act(NR.t);
+  if(k===' ')e.preventDefault();
+  keys[k]=1});
+addEventListener('keyup',function(e){keys[e.key.toLowerCase()]=0});
+addEventListener('blur',function(){keys={}});
+/* ===== 7b 鼠标：拖动转视角，滚轮缩放，双击复位 ===== */
+var yaw=0,pitch=.33,zoom=1,drag=0,lx=0,ly=0;
+addEventListener('mousedown',function(e){if(e.button===1)e.preventDefault();if(started&&!chatOn){drag=1;lx=e.clientX;ly=e.clientY}});
+addEventListener('mouseup',function(){drag=0});
+addEventListener('mousemove',function(e){if(!drag)return;yaw-=(e.clientX-lx)*.006;pitch=Math.min(1.3,Math.max(.03,pitch+(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY});
+addEventListener('wheel',function(e){e.preventDefault();zoom=Math.min(3,Math.max(.45,zoom*(e.deltaY>0?1.1:.9)))},{passive:false});
+addEventListener('dblclick',function(){yaw=0;pitch=.33;zoom=1});
+
+/* ===== 8 声音：风声、低频嗡鸣、脚步、提示音 ===== */
+/* audio */
+var ac,nb,windG,droneG;
+function initAudio(){
+  try{ac=new (window.AudioContext||window.webkitAudioContext)();
+  nb=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);var d=nb.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=R()*2-1;
+  var s=ac.createBufferSource();s.buffer=nb;s.loop=true;var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=380;
+  windG=ac.createGain();windG.gain.value=.07;s.connect(f);f.connect(windG);windG.connect(ac.destination);s.start();
+  droneG=ac.createGain();droneG.gain.value=0;droneG.connect(ac.destination);
+  [55,82.7].forEach(function(fr){var o=ac.createOscillator();o.frequency.value=fr;o.type='sine';o.connect(droneG);o.start()});
+  }catch(e){ac=null}
+}
+function step(){if(!ac)return;var s=ac.createBufferSource();s.buffer=nb;var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=420+R()*250;
+  var g=ac.createGain();g.gain.setValueAtTime(.28,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.13);
+  s.connect(f);f.connect(g);g.connect(ac.destination);s.start(0,R()*1.5,.15)}
+function blip(){if(!ac)return;var o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=300+R()*2400;
+  g.gain.setValueAtTime(.04,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.06);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.07)}
+
+/* ===== 9 通用函数：音调 / 系统提示 / 角色说话 ===== */
+function tone(f,dl,ty){if(!ac)return;var o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+(dl||0);o.type=ty||'triangle';o.frequency.value=f;g.gain.setValueAtTime(.001,s);g.gain.linearRampToValueAtTime(.12,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+.35);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.4)}
+function sys(m){errMsg=m;errT=3.5}
+function say(v,ms){$('say').textContent=v;sayT=(ms||3500)/1000}
+/* ===== 9a 文字内容：终端语、互动提示、角色台词（想改文案来这里） ===== */
+var TM=['PLAYER_001 IS NOT THE ONLY PROCESS','LOOP COUNT: UNDEFINED','INPUT DEVICE: NOT REQUIRED','AGENT_001 HAS READ ACCESS TO PLAYER','WHO IS HOLDING THE KEYBOARD?'],
+PRM=['[E] ACCESS TERMINAL','[E] ACTIVATE BEACON','JUMP PAD  STEP ON IT','[E] ENTER PORTAL'],
+L3=['Where am I?','I feel like I have walked this road before.','Did you press that just now?','I want to look over there.','It is so quiet here.','Why do I keep walking?'],
+L4=['Stop pressing.','I do not need instructions.','Are you moving me, or am I moving you?','I decide for myself.','This city is listening to me.','Nobody asked me where I wanted to go.'],
+DEF=['Stop.','Do not control me.','Your input means nothing.'],OWN=['That is not what I wanted to say.','...','Are you listening to me?','I can walk by myself.','Say what you want. I will do what I want.'];
+/* ===== 9b 互动点效果 act()：0终端 1灯塔(换色) 3传送门 ===== */
+function act(t,by){if(actCD>0)return;actCD=1.2;
+  if(t===0){sys('TERMINAL> '+TM[tI++%TM.length]+(by?'':'  [SYNC +20%]'));if(!by)ctrl=Math.min(1,ctrl+.2)}
+  else if(t===1){hue=(hue+70)%360;cv.style.filter='hue-rotate('+hue+'deg)';[440,554,659,880].forEach(function(f,i){tone(f,i*.09)});sys('BEACON: PALETTE SHIFT')}
+  else if(t===3){P.x=Math.round(P.x/S+(R()-.5)*60)*S;P.z=Math.round(P.z/S+(R()-.5)*60)*S;glitch(.8);sys('PORTAL: LOOP RE-ENTRY');[200,150,100].forEach(function(f,i){tone(f,i*.07,'sawtooth')})}}
+/* ===== 9c 打字聊天：T 打开，Enter 发送 ===== */
+function openChat(){chatOn=1;keys={};var c=$('chat');c.value='';c.style.display='block';c.focus()}
+function closeChat(){chatOn=0;var c=$('chat');c.style.display='none';c.blur()}
+function sendChat(){var v=$('chat').value.trim().slice(0,60);closeChat();if(!v)return;
+  if(agent&&R()<.8)v=OWN[R()*OWN.length|0];say(v,3500+v.length*90);tone(500,0,'square');tone(650,.06,'square')}
+/* ===== 10 故障效果：画面撕裂、色条、错误提示 ===== */
+/* glitch */
+var bars=$('bars'),errs=['ERR 0x00A3 INPUT DESYNC','WARN: HEADING NOT FROM PLAYER','ERR 0x0F11 LOOP EXIT','SEG FAULT @ CITY_01','INPUT QUEUE: ???','WARN: AGENT_001 WRITING'];
+var errT=0,errMsg='';
+function glitch(g){
+  var k=(R()*30-15)*(.5+g);cv.style.transform='translate('+k+'px,0) skewX('+(R()*6-3)*g+'deg)';
+  cv.style.filter='hue-rotate('+(R()*180|0)+'deg) saturate(2)';
+  var h='';for(var i=0;i<3+g*4;i++)h+='<i style="top:'+(R()*100)+'%;height:'+(2+R()*18)+'px;background:'+(R()<.5?'#39ff14':'#ff2a3a')+';opacity:.5"></i>';
+  bars.innerHTML=h;blip();
+  if(R()<.4){errMsg=errs[R()*errs.length|0];errT=1.5}
+  setTimeout(function(){cv.style.transform='';cv.style.filter='hue-rotate('+hue+'deg)';bars.innerHTML=''},60+R()*90);
+}
+
+/* ===== 11 角度差工具函数 ===== */
+function angDiff(a,b){var d=(b-a)%(2*PI);if(d>PI)d-=2*PI;if(d<-PI)d+=2*PI;return d}
+
+/* ===== 12 主循环：每一帧执行 ===== */
+var last=performance.now(),dS=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  var dt=Math.min(.05,(now-last)/1000);last=now;if(!started||paused)dt=0;
+  el+=dt;
+/* ===== 12a 当前阶段：1控制 2异常 3自主 4脱离 ===== */
+  var ph=el<25?1:el<65?2:el<115?3:4;
+/* ===== 12b 读取键盘输入 ===== */
+  var fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0);
+  var tr=(keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0);
+  var inp=fw||tr;if(inp)idle=0;else idle+=dt;var ox0=P.x,oz0=P.z;
+  var auto=false,mode='MANUAL';
+
+/* ===== 12c 谁在控制：玩家操作时角色绝不抢控制；玩家停手一段时间后角色才接管 ===== */
+  var idleLim=[0,1e9,4,2,1][ph];   /* 停手多少秒后角色接管：阶段1永不接管，2=4秒，3=2秒，4=1秒 */
+  if(!agent&&idle>idleLim){agent=true;ctrl=0;ai='wander';aiT=0;sys('AGENT_001 TOOK CONTROL');say('I will take it from here.',3000)}
+  if(!agent&&ph===2&&el>45)mode='UNKNOWN';
+  if(inp)held+=dt;else held=0;
+/* ===== 12d 夺回控制：角色掌控时，玩家按住方向键让 SYNC 上升，越高角色越听话，满了就还给玩家 ===== */
+  if(agent){
+    auto=true;mode='AUTONOMOUS';
+    if(inp)ctrl=Math.min(1,ctrl+dt*[0,0,.35,.2,.12][ph]);   /* 回夺速度：阶段2每秒+35%，3=+20%，4=+12% */
+    else ctrl=Math.max(0,ctrl-dt*.03);                      /* 不按键时 SYNC 缓慢回落 */
+    slotT-=dt;if(slotT<0){slotT=1.2+R();slot=R()<ctrl}
+    if(inp&&slot)auto=false;
+    if(ctrl>.25)mode='SHARED';
+    if(ctrl>=1){agent=false;idle=0;won=1;sys('CONTROL RESTORED')}
+  }else ctrl=1;
+/* ===== 12e 移动：自主模式(行走/张望/停下/走向互动点) 或 玩家WASD(按镜头方向) ===== */
+  if(auto){
+    aiT-=dt;if(aiT<0){var r=R();
+      if(r<.22){ai='look';aiT=2+R()*2}else if(r<.5&&NR.d<50){ai='goto';gx=NR.x;gz=NR.z;aiT=9}else if(r<.62){ai='stop';aiT=1.2+R()}else{ai='wander';aiT=3+R()*3;tgt=P.h+(R()*2-1)*PI*.9}
+      if(sayT<=0&&R()<.35){var L=ph>=4?L4:L3;say(L[R()*L.length|0],3200)}}
+    if(ph===4&&inp)rebel=Math.min(4,rebel+dt*.6);else rebel=Math.max(0,rebel-dt*.1);
+    if(ph===4&&inp&&rebel>1.2&&sayT<=0&&R()<dt*.6)say(DEF[R()*DEF.length|0],2800);
+    if(ph===4&&inp)tgt+=(tr?-tr:1)*dt*(1+rebel)*1.2;
+    var df=angDiff(P.h,tgt);P.h+=Math.max(-1,Math.min(1,df))*dt*(.8+rebel*.5);
+    var sp=ph===4?4.5:4;
+    if(ai==='goto'){tgt=Math.atan2(gx-P.x,gz-P.z);if(Math.hypot(gx-P.x,gz-P.z)<2.8){ai='stop';aiT=1.5;act(NR.t,1)}}
+    if(ai==='look'){sp=0;head.rotation.y=Math.sin(el*1.3)*1.1}else head.rotation.y*=.9;
+    if(ai==='stop')sp=0;
+    if(sp&&P.y<=0&&R()<dt*.25)P.vy=11;
+    P.x+=Math.sin(P.h)*sp*dt;P.z+=Math.cos(P.h)*sp*dt;walk+=dt*sp*1.6;if(!sp)stepT-=dt;
+    stepT+=dt;
+  }else if(inp){
+    var mx=fw*Math.sin(yaw)+tr*Math.cos(yaw),mz=fw*Math.cos(yaw)-tr*Math.sin(yaw),ml=Math.hypot(mx,mz);
+    if(ml>0){P.h+=angDiff(P.h,Math.atan2(mx,mz))*Math.min(1,dt*12);var s2=keys.shift?9:5;P.x+=mx/ml*s2*dt;P.z+=mz/ml*s2*dt;walk+=dt*s2*1.6;stepT+=dt}
+  }
+  if(stepT>.45){stepT=0;step()}
+/* ===== 12f 跳跃与重力 ===== */
+  if(keys[' ']&&P.y<=0&&!auto&&dt)P.vy=11;
+  if(NR.t===2&&NR.d<3.2&&P.y<=.05&&dt)P.vy=24;
+  P.vy-=28*dt;P.y+=P.vy*dt;if(P.y<0){P.y=0;P.vy=0}
+/* ===== 12g 建筑碰撞：撞上建筑就退回上一帧位置 ===== */
+  var kx=Math.floor(P.x/S),kz=Math.floor(P.z/S),ha=hs(kx,kz,1),hc=hs(kx,kz,2);
+  if(!(hs(kx,kz,3)<.18||(kx===0&&kz===0))){var bw=(5+hc*3.5)/2+.6;
+    if(P.y<6+ha*34&&Math.abs(P.x-(kx*S+S/2))<bw&&Math.abs(P.z-(kz*S+S/2))<bw){P.x=ox0;P.z=oz0;if(auto){tgt=P.h+PI*(.6+R()*.8);ai='wander';aiT=2}}}
+  dist=Math.sqrt(P.x*P.x+P.z*P.z);
+
+/* ===== 12h 空间扭曲程度和 glitch 触发 ===== */
+  /* distortion & glitch level */
+  var dT=[0,0,.12,.5,1][ph]+Math.min(.3,dist/900);dS+=(dT-dS)*Math.min(1,dt*.5);
+  var gl=[0,0,.2,.45,.8][ph];
+  if(dt&&gl&&R()<gl*.035)glitch(gl);
+  if(errT>0)errT-=dt;
+
+/* ===== 12i 更新每个街区：位置、尺寸、颜色、道具 ===== */
+  /* world */
+  var pcx=Math.floor(P.x/S),pcz=Math.floor(P.z/S),t=el,nd=99,nt=0,nx=0,nz=0;
+  for(var n=0;n<pool.length;n++){
+    var b=pool[n],cx=pcx+b.i,cz=pcz+b.j,a=hs(cx,cz,1),c=hs(cx,cz,2),e=hs(cx,cz,3),f=hs(cx,cz,4),g=hs(cx,cz,5),m=b.m,rf=b.rf,lp=b.lp,sh=b.sh,pm=b.pm,bb=b.bb,dc=b.dc,ed=b.ed,wn=b.wn,pt=b.pt;
+/* ===== 建筑尺寸；pz=true 表示这一格是广场 ===== */
+    var pz=(cx===0&&cz===0)||e<.18,w=pz?8:5+c*3.5,h=pz?.5:6+a*34,ty=(cx===0&&cz===0)?0:(g*4|0);
+    var fl=!pz&&f<dS*.55?(7+Math.sin(t*.7+a*9)*3)*dS:0;
+    var ox=cx*S+S/2,oz=cz*S+S/2,ry=dS*f*Math.sin(t*.15+c*7),rzz=pz?0:(c-.5)*dS*.5*Math.sin(t*.2+a*5);
+    m.scale.set(w,h,w);var cl=!pz&&c>.72;m.geometry=cl?cG:bx;m.position.set(ox,h/2+fl,oz);m.rotation.set(0,ry,rzz);
+    if(pz||g>.88)m.material.map.repeat.set(.02,.02);else m.material.map.repeat.set(Math.max(1,Math.round(w/5.4)),Math.max(1,Math.round(h/9)));
+/* ===== 建筑颜色(发光窗) ===== */
+    var bc=pz?TC[ty]:pal[(a*6|0)%6];m.material.color.setHex(bc);m.material.emissive.setHex(bc);
+/* ===== 楼顶：广场=尖塔，其余=二层或天线 ===== */
+    var rw,rh,rcol;
+    if(pz){rw=.9;rh=9;rcol=TC[ty]}else if(c>.55){rw=w*.6;rh=3+g*4;rcol=0xFF9FF0}else{rw=.35;rh=5+g*6;rcol=0x00F0FF}
+    rf.scale.set(rw,rh,rw);rf.position.set(ox,h+fl+rh/2,oz);rf.rotation.set(0,ry,rzz);rf.material.color.setHex(rcol);
+/* ===== 路灯，扭曲后会飘起来 ===== */
+    lp.scale.set(.3,5,.3);lp.position.set(cx*S+2.3,2.5+(g<dS*.4?dS*(3+4*Math.sin(t+a*8)):0),cz*S+2.3);
+    var kk=cx+','+cz;
+/* ===== 数据碎片：靠近就收集，增加 SYNC ===== */
+    if(hs(cx,cz,6)<.55&&!got[kk]){var shx=cx*S,shz=cz*S+4+hs(cx,cz,7)*6;sh.visible=true;sh.position.set(shx,1.8+Math.sin(t*2+a*9)*.35,shz);sh.rotation.y=t*2;
+      if(dt&&Math.abs(P.x-shx)<2&&Math.abs(P.z-shz)<2&&P.y<4){got[kk]=1;shards++;ctrl=Math.min(1,ctrl+.06);tone(880);tone(1318,.07);sys('SHARD +1')}}else sh.visible=false;
+/* ===== 记录离玩家最近的广场，用于互动提示 ===== */
+    if(pz){var dd=Math.hypot(P.x-ox,P.z-oz);if(dd<nd){nd=dd;nt=ty;nx=ox;nz=oz}}
+/* ===== 霓虹线框 / 棕榈树 / 广告牌 ===== */
+    ed.material.color.setHex(a>.5?0x00F0FF:0xFF4FD8);ed.visible=!pz&&!cl;
+    pm.visible=hs(cx,cz,8)<.6;if(pm.visible)pm.position.set(cx*S+11.7,0,cz*S+2.3);
+    bb.visible=!pz&&a>.35&&dS<1.6;
+    if(bb.visible){var bw2=Math.min(w*.9,7);bb.scale.set(bw2,bw2*.5,1);bb.position.set(ox,Math.min(h*.45,9)+fl,oz-w/2-.06);bb.rotation.set(0,PI+ry,0)}
+/* ===== 广场物件：1镜面球 2彩虹CD(弹跳台) 0Win95窗口(终端) 3传送门环 ===== */
+    dc.visible=pz&&(ty===1||ty===2);
+    if(dc.visible){if(ty===1){dc.scale.set(1.7,1.7,1.7);dc.position.set(ox,3+Math.sin(t*1.5+a*5)*.5,oz);dc.material.color.setHex(0xdfe6ff)}else{dc.scale.set(2.6,.12,2.6);dc.position.set(ox,1.2+Math.sin(t*2)*.25,oz);dc.material.color.setHSL((t*.2+a)%1,.8,.7)}}
+    wn.visible=pz&&ty===0;if(wn.visible){wn.position.set(ox,3.4+Math.sin(t*1.2)*.2,oz);wn.lookAt(cam.position)}
+    pt.visible=pz&&ty===3;if(pt.visible){pt.position.set(ox,2.6,oz);pt.rotation.y=t*.8}
+  }
+/* ===== 13 世界跟随玩家：地面和道路对齐 ===== */
+  NR.d=nd;NR.t=nt;NR.x=nx;NR.z=nz;
+  ground.position.set(Math.round(P.x/8)*8,0,Math.round(P.z/8)*8);
+  road.position.x=Math.round(P.x/S)*S;road.position.z=Math.round(P.z/S)*S;
+
+/* ===== 14 角色位置/行走动画 + 相机 ===== */
+  /* hero + camera */
+  hero.position.set(P.x,P.y,P.z);hero.rotation.y=P.h;
+  var sw=Math.sin(walk)*.7;legL.rotation.x=sw;legR.rotation.x=-sw;armL.rotation.x=-sw*.8;armR.rotation.x=sw*.8;
+  var cd=(9+dS*3)*zoom,ya=yaw,cp=Math.cos(pitch);tmp.set(P.x-Math.sin(ya)*cp*cd,2.4+P.y*.5+Math.sin(pitch)*cd+dS*2,P.z-Math.cos(ya)*cp*cd);
+  cam.position.lerp(tmp,Math.min(1,dt*4+.001));cam.lookAt(P.x,2.4+P.y*.5,P.z);
+  cam.rotation.z+=Math.sin(t*.9)*dS*.12;
+  cam.fov=70+Math.sin(t*.6)*dS*14+(keys.shift&&!auto&&fw?8:0);cam.updateProjectionMatrix();
+
+/* ===== 15 界面文字 HUD ===== */
+  /* hud */
+  var cs=ph===4&&R()<.1?(R()*999|0):null;
+  function pd(v){return String(Math.abs(Math.round(v))%1000).padStart(3,'0')}
+  $('bl').textContent='PLAYER_001\nCOORD: '+(cs!==null?pd(cs):pd(P.x))+' / '+pd(P.z)+'\nSHARDS: '+shards+(agent?'\nSYNC: '+Math.round(ctrl*100)+'%':'');
+    actCD-=dt;
+  var sb=$('say');if(sayT>0){sayT-=dt;tmp.set(P.x,P.y+4.7,P.z).project(cam);sb.style.display=tmp.z<1?'block':'none';sb.style.left=(tmp.x*.5+.5)*innerWidth+'px';sb.style.top=(-tmp.y*.5+.5)*innerHeight+'px'}else sb.style.display='none';
+  var pr=$('pr');pr.textContent=NR.d<7?PRM[NR.t]:'';pr.style.display=NR.d<7?'block':'none';
+  var inpTxt=agent?(ctrl>.25?'CONTESTED':'REJECTED'):'ACTIVE';
+  $('br').textContent='MODE: '+(mode==='UNKNOWN'&&R()<.1?'???':mode)+'\nINPUT: '+inpTxt+(agent?'\nAGENT: '+ai.toUpperCase():'');
+  var names=['','CONTROL','ANOMALY','AUTONOMY','OUT OF LOOP'];
+  $('tr').innerHTML='SYSTEM ONLINE'+(ph>1?' // PHASE 0'+ph:'')+(errT>0?'\n<span class="err">'+errMsg+'</span>':'');
+  $('bc').textContent=!agent?'WASD MOVE  SHIFT RUN  SPACE JUMP  E USE  T CHAT  DRAG/WHEEL CAM':
+    (ctrl>.3?'SYNC RISING // KEEP HOLDING YOUR DIRECTION':'HOLD A DIRECTION TO TAKE CONTROL BACK  COLLECT SHARDS  USE TERMINALS');
+  $('end').className=agent&&ph===4&&el>150&&ctrl<.3?'on':'';
+  if(paused)$('bc').textContent='PAUSED';
+
+/* ===== 16 声音随阶段变化 ===== */
+  /* audio mix */
+  if(ac){var wg=ph===4?Math.max(0,.07-(el-115)*.0015):.07;windG.gain.value=wg;droneG.gain.value=Math.min(.1,dS*.1)}
+  ren.render(scene,cam);
+}
+/* ===== 17 开始按钮 ===== */
+$('go').onclick=function(){$('intro').className='off';started=true;initAudio();if(ac&&ac.resume)ac.resume();last=performance.now()};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
